@@ -9,7 +9,8 @@ services:
       - "8085:8085"
     volumes:
       - "/mnt/f/Projects/Lettuce Sync/Databases:/data"
-      - ".:/app"
+      - "./:/app"
+      - "../common:/common"
     environment:
       DEBUG: "true"
       DATABASE_URL: postgres://lettucesync:lettucesync@postgres:5432/lettucesync?sslmode=disable

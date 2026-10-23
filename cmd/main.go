@@ -1,7 +1,6 @@
 package main
 
 import (
-	"embed"
 	"log"
 	"log/slog"
 	"os"
@@ -13,16 +12,15 @@ import (
 	"github.com/gofiber/fiber/v2"
 )
 
-//go:embed all:dist
-var embedFrontend embed.FS
-
 func main() {
+	config.Debug = os.Getenv("DEBUG") == "true"
+
 	app := fiber.New(fiber.Config{
 		AppName:               "Lettuce Sync Media Server API v1",
 		DisableStartupMessage: true,
 	})
 
-	logger := slog.New(slog.NewTextHandler(os.Stdout, &slog.HandlerOptions{
+	slog.SetDefault(slog.New(slog.NewTextHandler(os.Stdout, &slog.HandlerOptions{
 		Level: slog.LevelDebug,
 		ReplaceAttr: func(groups []string, a slog.Attr) slog.Attr {
 			if a.Key == slog.TimeKey {
@@ -30,14 +28,10 @@ func main() {
 			}
 			return a
 		},
-	}))
-
-	slog.SetDefault(logger)
-
-	config.Debug = os.Getenv("DEBUG") == "true"
+	})))
 
 	//region @setup database
-	db, err := database.Open(path.Join("/data", "lettuce.db"))
+	db, err := database.Open(path.Join("/data", "lettuce-sync-cloud.db"))
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -45,20 +39,8 @@ func main() {
 	defer db.Close()
 	//endregion
 
-	//region @setup services
-	//endregion
-
-	//region @setup handlers
-	//endregion
-
-	//region @setup routing
-	router := api.Router{
-		App:           app,
-		EmbedFrontend: embedFrontend,
-	}
-
+	router := api.Router{App: app}
 	router.SetupRoutes()
-	//endregion
 
 	_ = app.Listen(":8085")
 }
