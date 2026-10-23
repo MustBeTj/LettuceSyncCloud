@@ -8,12 +8,8 @@ import (
 	"path"
 
 	"github.com/Lettuce-Sync/Lettuce-Sync-Cloud/internal/api"
-	"github.com/Lettuce-Sync/Lettuce-Sync-Cloud/internal/api/handlers"
+	"github.com/Lettuce-Sync/Lettuce-Sync-Cloud/internal/config"
 	"github.com/Lettuce-Sync/Lettuce-Sync-Cloud/internal/database"
-	"github.com/Lettuce-Sync/Lettuce-Sync-Cloud/internal/filesystem"
-	"github.com/Lettuce-Sync/Lettuce-Sync-Cloud/internal/jobs"
-	"github.com/Lettuce-Sync/Lettuce-Sync-Cloud/internal/services"
-	"github.com/Lettuce-Sync/Lettuce-Sync-Cloud/internal/util"
 	"github.com/gofiber/fiber/v2"
 )
 
@@ -38,12 +34,10 @@ func main() {
 
 	slog.SetDefault(logger)
 
-	app.Debug = os.Getenv("DEBUG") == "true"
+	config.Debug = os.Getenv("DEBUG") == "true"
 
 	//region @setup database
-	dataDir := util.Default(os.Getenv("DATA_DIR"), "/data")
-
-	db, err := database.Open(path.Join(dataDir, "lettuce.db"))
+	db, err := database.Open(path.Join("/data", "lettuce.db"))
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -52,40 +46,19 @@ func main() {
 	//endregion
 
 	//region @setup services
-	libraryService := services.NewLibraryService(db)
-	mediaService := services.NewMediaService(db)
-	jobsService := services.NewJobsService(db)
-	//endregion
-
-	//region @setup scanner
-	scanner := filesystem.NewScanner(libraryService, mediaService)
-	//endregion
-
-	//region @setup task manager
-	worker := jobs.NewWorker(scanner)
-	jobsManager := jobs.NewJobsManager(worker, jobsService)
-	jobsManager.RestorePendingJobs()
-	jobsManager.Start()
 	//endregion
 
 	//region @setup handlers
-	libraryHandler := handlers.NewLibraryHandler(libraryService)
-	mediaHandler := handlers.NewMediaHandler(mediaService)
-	jobsHandler := handlers.NewJobsHandler(jobsService, jobsManager)
 	//endregion
 
 	//region @setup routing
 	router := api.Router{
-		App:            app,
-		EmbedFrontend:  embedFrontend,
-		LibraryHandler: libraryHandler,
-		MediaHandler:   mediaHandler,
-		TaskHandler:    jobsHandler,
+		App:           app,
+		EmbedFrontend: embedFrontend,
 	}
 
 	router.SetupRoutes()
 	//endregion
 
-	port := util.Default(os.Getenv("PORT"), "8080")
-	_ = app.Listen(":" + port)
+	_ = app.Listen(":8085")
 }

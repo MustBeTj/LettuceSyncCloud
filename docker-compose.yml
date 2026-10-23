@@ -1,13 +1,15 @@
+name: lettuce-sync-cloud
 services:
   backend:
     build:
       context: .
       target: dev
-    container_name: backend
+    container_name: ls-cloud-api
     ports:
       - "8085:8085"
     volumes:
-      - .:/app
+      - "/mnt/f/Projects/Lettuce Sync/Databases:/data"
+      - ".:/app"
     environment:
       DEBUG: "true"
       DATABASE_URL: postgres://lettucesync:lettucesync@postgres:5432/lettucesync?sslmode=disable
@@ -18,7 +20,7 @@ services:
 
   postgres:
     image: postgres:17-alpine
-    container_name: postgres
+    container_name: ls-cloud-db
     environment:
       POSTGRES_USER: lettucesync
       POSTGRES_PASSWORD: lettucesync
@@ -26,12 +28,21 @@ services:
     ports:
       - "5432:5432"
     volumes:
-      - postgres_data:/var/lib/postgresql/data
+      - "postgres_data:/var/lib/postgresql/data"
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U lettuce -d lettuce"]
       interval: 5s
       timeout: 5s
       retries: 5
+    restart: unless-stopped
+
+  dozzle:
+    image: amir20/dozzle:latest
+    container_name: ls-cloud-dozzle
+    ports:
+      - "8885:8080"
+    volumes:
+      - "/var/run/docker.sock:/var/run/docker.sock:ro"
     restart: unless-stopped
 
 volumes:
