@@ -1,33 +1,34 @@
-package handlers
+package metadata
 
 import (
-	"github.com/Lettuce-Sync/Lettuce-Sync-Cloud/internal/services"
 	"github.com/Lettuce-Sync/Lettuce-Sync-Common/capi"
 	"github.com/Lettuce-Sync/Lettuce-Sync-Common/capperr"
 	"github.com/Lettuce-Sync/Lettuce-Sync-Common/cutil"
 	"github.com/gofiber/fiber/v2"
 )
 
-type MediaHandler struct {
-	service *services.MediaService
+type Handler struct {
+	service *Service
 }
 
-func NewMediaHandler(service *services.MediaService) *MediaHandler {
-	return &MediaHandler{service: service}
+func NewHandler(service *Service) *Handler {
+	return &Handler{
+		service: service,
+	}
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
 
-type LookupSearchQuery struct {
+type SearchQuery struct {
 	Name    *string
 	Year    *int
 	Season  *int
 	Episode *int
 }
 
-func (h *MediaHandler) Lookup(c *fiber.Ctx) error {
-	search := LookupSearchQuery{}
-	if err := capi.BindRequestSearchQuery(c, &search); err != nil {
+func (h *Handler) Search(c *fiber.Ctx) error {
+	search := SearchQuery{}
+	if err := capi.BindRequestQuery(c, &search); err != nil {
 		return capi.ErrorResponse(c, err)
 	}
 
@@ -35,7 +36,7 @@ func (h *MediaHandler) Lookup(c *fiber.Ctx) error {
 		return capi.ErrorResponse(c, capperr.ErrNotFound)
 	}
 
-	media, err := h.service.Lookup(services.LookupInput{
+	media, err := h.service.Match(MatchInput{
 		Name:    search.Name,
 		Year:    search.Year,
 		Season:  search.Season,

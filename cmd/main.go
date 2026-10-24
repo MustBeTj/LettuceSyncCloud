@@ -5,12 +5,11 @@ import (
 	"log/slog"
 	"os"
 
-	"github.com/Lettuce-Sync/Lettuce-Sync-Cloud/internal/api"
-	"github.com/Lettuce-Sync/Lettuce-Sync-Cloud/internal/api/handlers"
 	"github.com/Lettuce-Sync/Lettuce-Sync-Cloud/internal/config"
 	"github.com/Lettuce-Sync/Lettuce-Sync-Cloud/internal/database"
-	"github.com/Lettuce-Sync/Lettuce-Sync-Cloud/internal/services"
+	"github.com/Lettuce-Sync/Lettuce-Sync-Cloud/internal/metadata"
 	"github.com/gofiber/fiber/v2"
+	"github.com/gofiber/fiber/v2/middleware/logger"
 )
 
 func main() {
@@ -45,19 +44,21 @@ func main() {
 	defer postgresDB.Close()
 	//endregion
 
-	//region @setup services
-	mediaService := services.NewMediaService(metadataDB)
+	//region @setup handlers and services
+	metadataService := metadata.NewService(metadataDB)
+	metadataHandler := metadata.NewHandler(metadataService)
 	//endregion
 
-	//region @setup handlers
-	mediaHandler := handlers.NewMediaHandler(mediaService)
-	//endregion
+	//region @setup api routes
+	app.Use(logger.New())
 
-	router := api.Router{
-		App:          app,
-		MediaHandler: mediaHandler,
-	}
-	router.SetupRoutes()
+	api := app.Group("/api/v1")
+	api.Get("/health", func(c *fiber.Ctx) error {
+		return c.JSON(fiber.Map{"status": "ok"})
+	})
+
+	metadata.RegisterRoutes(api.Group("/metadata"), metadataHandler)
+	//endregion
 
 	_ = app.Listen(":8085")
 }

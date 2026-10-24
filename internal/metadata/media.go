@@ -1,8 +1,6 @@
-package models
+package metadata
 
-import (
-	"github.com/Lettuce-Sync/Lettuce-Sync-Common/cdb"
-)
+import "github.com/Lettuce-Sync/Lettuce-Sync-Common/cdb"
 
 // ---------------------------------------------------------------------------------------------------------------------
 
@@ -45,6 +43,26 @@ func (m *Media) SetID(id int64) {
 	m.ID = id
 }
 
+func (m *Media) MapRow(row cdb.RowScanner) error {
+	if err := cdb.MapRow(
+		row,
+		&m.ID,
+		&m.ImdbID,
+		&m.Type,
+		&m.Name,
+		&m.Year,
+		&m.Season,
+		&m.Episode,
+		&m.Metadata,
+	); err != nil {
+		return err
+	}
+
+	return nil
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+
 type MediaMetadata struct {
 	Name    *string      `json:"name"`
 	Slug    *string      `json:"slug"`
@@ -80,4 +98,16 @@ type MediaMetadata struct {
 
 func (m *MediaMetadata) Scan(value any) error {
 	return cdb.Scan(value, m)
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+
+type Person struct {
+	ID    int64   `json:"id"`
+	Name  string  `json:"name"`
+	Image *string `json:"image"`
+}
+
+func (p *Person) SetID(id int64) {
+	p.ID = id
 }

@@ -1,34 +1,41 @@
-package services
+package metadata
 
 import (
 	"database/sql"
 	"errors"
 
-	"github.com/Lettuce-Sync/Lettuce-Sync-Cloud/internal/database"
-	"github.com/Lettuce-Sync/Lettuce-Sync-Cloud/internal/models"
 	"github.com/Lettuce-Sync/Lettuce-Sync-Common/capperr"
 	"github.com/Lettuce-Sync/Lettuce-Sync-Common/cdb"
 	"github.com/Masterminds/squirrel"
 )
 
-type MediaService struct {
+type Service struct {
 	db *sql.DB
 }
 
-func NewMediaService(db *sql.DB) *MediaService {
-	return &MediaService{db: db}
+func NewService(db *sql.DB) *Service {
+	return &Service{
+		db: db,
+	}
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
 
-type LookupInput struct {
+type MatchInput struct {
 	Name    *string
 	Year    *int
 	Season  *int
 	Episode *int
+	Refresh bool
 }
 
-func (s *MediaService) Lookup(input LookupInput) (*models.Media, error) {
+func (s *Service) Match(input MatchInput) ([]Media, error) {
+	//region @do refresh database
+	if input.Refresh {
+		// todo: refresh database records
+	}
+	//endregion
+
 	query := squirrel.
 		Select(
 			"id",
@@ -46,15 +53,18 @@ func (s *MediaService) Lookup(input LookupInput) (*models.Media, error) {
 			"year":    input.Year,
 			"season":  input.Season,
 			"episode": input.Episode,
-		}))
+		})).
+		Limit(10)
 
-	row, err := cdb.QueryRow(s.db, query)
+	rows, err := cdb.Query(s.db, query)
 	if err != nil {
 		return nil, err
 	}
+	defer rows.Close()
 
-	media, err := database.MapMediaRow(row)
+	media, err := cdb.MapRows[Media](rows)
 	if errors.Is(err, sql.ErrNoRows) {
+		// todo: refresh the database and try again
 		return nil, capperr.ErrNotFound
 	}
 	if err != nil {
