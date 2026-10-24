@@ -4,7 +4,6 @@ import (
 	"log"
 	"log/slog"
 	"os"
-	"path"
 
 	"github.com/Lettuce-Sync/Lettuce-Sync-Cloud/internal/api"
 	"github.com/Lettuce-Sync/Lettuce-Sync-Cloud/internal/api/handlers"
@@ -32,17 +31,22 @@ func main() {
 		},
 	})))
 
-	//region @setup database
-	db, err := database.Open(path.Join("/data", "lettuce-sync-cloud.db"))
+	//region @setup databases
+	metadataDB, err := database.OpenMetadata(config.MetadataDBPath)
 	if err != nil {
 		log.Fatal(err)
 	}
+	defer metadataDB.Close()
 
-	defer db.Close()
+	postgresDB, err := database.OpenPostgres(config.PostgresDBUrL)
+	if err != nil {
+		log.Fatal(err)
+	}
+	defer postgresDB.Close()
 	//endregion
 
 	//region @setup services
-	mediaService := services.NewMediaService(db)
+	mediaService := services.NewMediaService(metadataDB)
 	//endregion
 
 	//region @setup handlers
