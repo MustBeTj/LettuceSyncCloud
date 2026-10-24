@@ -7,8 +7,10 @@ import (
 	"path"
 
 	"github.com/Lettuce-Sync/Lettuce-Sync-Cloud/internal/api"
+	"github.com/Lettuce-Sync/Lettuce-Sync-Cloud/internal/api/handlers"
 	"github.com/Lettuce-Sync/Lettuce-Sync-Cloud/internal/config"
 	"github.com/Lettuce-Sync/Lettuce-Sync-Cloud/internal/database"
+	"github.com/Lettuce-Sync/Lettuce-Sync-Cloud/internal/services"
 	"github.com/gofiber/fiber/v2"
 )
 
@@ -39,7 +41,18 @@ func main() {
 	defer db.Close()
 	//endregion
 
-	router := api.Router{App: app}
+	//region @setup services
+	mediaService := services.NewMediaService(db)
+	//endregion
+
+	//region @setup handlers
+	mediaHandler := handlers.NewMediaHandler(mediaService)
+	//endregion
+
+	router := api.Router{
+		App:          app,
+		MediaHandler: mediaHandler,
+	}
 	router.SetupRoutes()
 
 	_ = app.Listen(":8085")
