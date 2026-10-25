@@ -1,27 +1,26 @@
 package metadata
 
 import (
+	"context"
 	"database/sql"
 	"errors"
 
-	"github.com/Lettuce-Sync/Lettuce-Sync-Common/capperr"
-	"github.com/Lettuce-Sync/Lettuce-Sync-Common/cdb"
-	"github.com/Masterminds/squirrel"
+	"github.com/Lettuce-Sync/Lettuce-Sync-Common/clog"
 )
 
 type Service struct {
-	db *sql.DB
+	store *Store
 }
 
-func NewService(db *sql.DB) *Service {
+func NewService(store *Store) *Service {
 	return &Service{
-		db: db,
+		store: store,
 	}
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
 
-type MatchInput struct {
+type SearchInput struct {
 	Name    *string
 	Year    *int
 	Season  *int
@@ -29,47 +28,61 @@ type MatchInput struct {
 	Refresh bool
 }
 
-func (s *Service) Match(input MatchInput) ([]Media, error) {
-	//region @do refresh database
+func (s *Service) Search(ctx context.Context, input SearchInput) ([]Media, error) {
 	if input.Refresh {
-		// todo: refresh database records
+		if err := s.refreshMetadata(ctx, input); err != nil {
+			return []Media{}, err
+		}
 	}
-	//endregion
 
-	query := squirrel.
-		Select(
-			"id",
-			"imdbid",
-			"type",
-			"name",
-			"year",
-			"season",
-			"episode",
-			"metadata",
-		).
-		From("media").
-		Where(cdb.SquirrelEq(squirrel.Eq{
-			"name":    input.Name,
-			"year":    input.Year,
-			"season":  input.Season,
-			"episode": input.Episode,
-		})).
-		Limit(10)
+	media, err := s.findMetadata(ctx, input)
 
-	rows, err := cdb.Query(s.db, query)
-	if err != nil {
-		return nil, err
+	if len(media) == 0 {
+		if input.Refresh {
+			return []Media{}, nil // already refreshed
+		}
+		input.Refresh = true
+		return s.Search(ctx, input) // search again, forcing a refresh
 	}
-	defer rows.Close()
 
-	media, err := cdb.MapRows[Media](rows)
+	return media, err
+}
+
+func (s *Service) findMetadata(ctx context.Context, input SearchInput) ([]Media, error) {
+	media, err := s.store.MediaList(ctx, MediaListFilter{
+		Name:    input.Name,
+		Year:    input.Year,
+		Season:  input.Season,
+		Episode: input.Episode,
+	})
+
 	if errors.Is(err, sql.ErrNoRows) {
-		// todo: refresh the database and try again
-		return nil, capperr.ErrNotFound
+		return []Media{}, nil
 	}
+
 	if err != nil {
-		return nil, err
+		return []Media{}, err
 	}
 
 	return media, nil
+}
+
+func (s *Service) refreshMetadata(ctx context.Context, input SearchInput) error {
+	hasCompletedSearch, err := s.store.HasCompletedSearch(ctx, "tvdb", input)
+	if err != nil {
+		return err
+	}
+
+	if hasCompletedSearch {
+		return nil
+	}
+
+	if err := s.store.SaveCompletedSearch(ctx, "tvdb", input); err != nil {
+		return err
+	}
+
+	// todo: refresh metadata
+	clog.InfoValue("refreshing metadata", true)
+
+	return nil
 }

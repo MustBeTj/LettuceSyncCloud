@@ -1,7 +1,11 @@
 -- +goose Up
 CREATE TABLE search_cache (
-    id INTEGER PRIMARY KEY,
-    query TEXT NOT NULL
+    id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    provider VARCHAR(10) NOT NULL,
+    name VARCHAR(50),
+    year INTEGER,
+    season INTEGER,
+    episode INTEGER
 );
 
 -- +goose Down

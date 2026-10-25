@@ -45,7 +45,8 @@ func main() {
 	//endregion
 
 	//region @setup handlers and services
-	metadataService := metadata.NewService(metadataDB)
+	metadataStore := metadata.NewStore(postgresDB, metadataDB)
+	metadataService := metadata.NewService(metadataStore)
 	metadataHandler := metadata.NewHandler(metadataService)
 	//endregion
 
