@@ -8,6 +8,7 @@ import (
 	"github.com/Lettuce-Sync/Lettuce-Sync-Cloud/internal/config"
 	"github.com/Lettuce-Sync/Lettuce-Sync-Cloud/internal/database"
 	"github.com/Lettuce-Sync/Lettuce-Sync-Cloud/internal/metadata"
+	"github.com/Lettuce-Sync/Lettuce-Sync-Cloud/internal/metadata/providers/tvdb"
 	"github.com/gofiber/fiber/v2"
 	"github.com/gofiber/fiber/v2/middleware/logger"
 )
@@ -44,11 +45,12 @@ func main() {
 	defer postgresDB.Close()
 	//endregion
 
-	//region @setup handlers and services
 	metadataStore := metadata.NewStore(postgresDB, metadataDB)
-	metadataService := metadata.NewService(metadataStore)
+
+	tvdbProvider := tvdb.NewClient(*metadataStore)
+
+	metadataService := metadata.NewService(metadataStore, tvdbProvider)
 	metadataHandler := metadata.NewHandler(metadataService)
-	//endregion
 
 	//region @setup api routes
 	app.Use(logger.New())

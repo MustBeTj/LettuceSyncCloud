@@ -1,20 +1,27 @@
 package metadata
 
-import "github.com/Lettuce-Sync/Lettuce-Sync-Common/cdb"
+import (
+	"strconv"
+	"time"
+
+	"github.com/Lettuce-Sync/Lettuce-Sync-Cloud/internal/metadata/providers/tvdb"
+	"github.com/Lettuce-Sync/Lettuce-Sync-Common/cdb"
+)
 
 // ---------------------------------------------------------------------------------------------------------------------
 
 type MediaType string
 
 const (
-	MediaTypeMovie MediaType = "movie"
-	MediaTypeTV    MediaType = "tv"
+	MediaTypeMovie  MediaType = "movie"
+	MediaTypeSeries MediaType = "series"
 )
 
 type MediaStatus string
 
 const (
 	MediaStatusReleased MediaStatus = "released"
+	MediaStatusEnded    MediaStatus = "ended"
 )
 
 type CastType string
@@ -32,15 +39,11 @@ type Media struct {
 	ID       int64         `json:"id"`
 	ImdbID   string        `json:"imdbId"`
 	Type     MediaType     `json:"type"`
-	Name     *string       `json:"name"`
+	Name     string        `json:"name"`
 	Year     *int          `json:"year"`
 	Season   *int          `json:"season,omitempty"`
 	Episode  *int          `json:"episode,omitempty"`
 	Metadata MediaMetadata `json:"metadata"`
-}
-
-func (m *Media) SetID(id int64) {
-	m.ID = id
 }
 
 func (m *Media) MapRow(row cdb.RowScanner) error {
@@ -64,12 +67,16 @@ func (m *Media) MapRow(row cdb.RowScanner) error {
 // ---------------------------------------------------------------------------------------------------------------------
 
 type MediaMetadata struct {
-	Name    *string      `json:"name"`
-	Slug    *string      `json:"slug"`
-	Image   *string      `json:"image"`
-	Status  *MediaStatus `json:"status"`
-	Genres  []string     `json:"genres"`
-	Artwork []string     `json:"artwork"`
+	Name       *string      `json:"name"`
+	Year       int          `json:"year"`
+	FirstAired string       `json:"firstAired"`
+	LastAired  string       `json:"lastAired"`
+	Slug       *string      `json:"slug"`
+	Image      *string      `json:"image"`
+	Status     *MediaStatus `json:"status"`
+	Genres     []string     `json:"genres"`
+	Artwork    []string     `json:"artwork"`
+	Overview   string       `json:"overview"`
 
 	Trailers []struct {
 		Name     string `json:"name"`
@@ -108,6 +115,58 @@ type Person struct {
 	Image *string `json:"image"`
 }
 
-func (p *Person) SetID(id int64) {
-	p.ID = id
+// ---------------------------------------------------------------------------------------------------------------------
+
+func NewMediaFromTVDBEntry(mediaType MediaType, entry tvdb.BasicMovieData) (*Media, error) {
+	//lg := clog.NewContextEmpty()
+
+	media := Media{
+		Type: mediaType,
+		Name: entry.Name,
+	}
+
+	// media.ImdbID
+	for _, source := range entry.RemoteIDs {
+		if source.SourceName == "IMDB" {
+			media.ImdbID = source.ID
+		}
+	}
+
+	// media.Year
+	if entry.Year != "" || entry.FirstAirTime != "" {
+		year, err := strconv.Atoi(entry.Year)
+
+		if err != nil {
+			entryDate, err := time.Parse("2006-01-02", entry.FirstAirTime)
+			if err == nil {
+				year = entryDate.Year()
+			}
+		}
+
+		if year > 0 {
+			media.Year = &year
+		}
+	}
+
+	// todo: media.Season
+	// todo: media.Episode
+
+	// media.Metadata
+	//metadata, err := NewMetadataFromTVDBEntry(entry)
+	//
+	//if err != nil {
+	//	return nil, lg.Err("could not generate metadata", err)
+	//}
+	//
+	//media.Metadata = *metadata
+
+	return &media, nil
 }
+
+//func NewMetadataFromTVDBEntry(entry tvdb.BasicMovieData) (*MediaMetadata, error) {
+//	lg := clog.NewContextEmpty()
+//
+//	metadata := MediaMetadata{
+//		FirstAired: entry.FirstAirTime,
+//	}
+//}

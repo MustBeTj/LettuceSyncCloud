@@ -5,7 +5,7 @@ import (
 	"time"
 
 	"github.com/Lettuce-Sync/Lettuce-Sync-Common/capi"
-	"github.com/Lettuce-Sync/Lettuce-Sync-Common/capperr"
+	"github.com/Lettuce-Sync/Lettuce-Sync-Common/cerr"
 	"github.com/Lettuce-Sync/Lettuce-Sync-Common/cutil"
 	"github.com/gofiber/fiber/v2"
 )
@@ -22,32 +22,28 @@ func NewHandler(service *Service) *Handler {
 
 // ---------------------------------------------------------------------------------------------------------------------
 
-type SearchQuery struct {
-	Name    *string
-	Year    *int
-	Season  *int
-	Episode *int
+type SearchMovieQuery struct {
+	Name    string
+	Year    int
 	Refresh bool
 }
 
-func (h *Handler) Search(c *fiber.Ctx) error {
+func (h *Handler) SearchMovie(c *fiber.Ctx) error {
 	ctx, cancel := context.WithTimeout(c.UserContext(), 10*time.Second)
 	defer cancel()
 
-	search := SearchQuery{}
+	search := SearchMovieQuery{}
 	if err := capi.BindRequestQuery(c, &search); err != nil {
 		return capi.ErrorResponse(c, err)
 	}
 
 	if cutil.StructIsEmpty(search) {
-		return capi.ErrorResponse(c, capperr.ErrInvalidSearchQuery)
+		return capi.ErrorResponse(c, cerr.ErrInvalidSearchQuery)
 	}
 
-	media, err := h.service.Search(ctx, SearchInput{
+	movies, err := h.service.SearchMovie(ctx, SearchMovieInput{
 		Name:    search.Name,
 		Year:    search.Year,
-		Season:  search.Season,
-		Episode: search.Episode,
 		Refresh: search.Refresh,
 	})
 
@@ -55,5 +51,5 @@ func (h *Handler) Search(c *fiber.Ctx) error {
 		return capi.ErrorResponse(c, err)
 	}
 
-	return c.JSON(media)
+	return c.JSON(movies)
 }
