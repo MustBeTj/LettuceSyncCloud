@@ -10,7 +10,6 @@ import (
 	"strconv"
 
 	"github.com/Lettuce-Sync/Lettuce-Sync-Cloud/internal/metadata/providers"
-	"github.com/Lettuce-Sync/Lettuce-Sync-Common/cerr"
 	"github.com/Lettuce-Sync/Lettuce-Sync-Common/clog"
 )
 
@@ -45,7 +44,7 @@ func (c *Client) makeRequest(ctx context.Context, opts RequestOptions) (*http.Re
 	if opts.Payload != nil {
 		payload, err := json.Marshal(*opts.Payload)
 		if err != nil {
-			return nil, lg.Err(cerr.MsgPrepareHttpPayload, err)
+			return nil, lg.Err("could not prepare http request payload", err)
 		}
 		body = bytes.NewReader(payload)
 	}
@@ -118,7 +117,7 @@ func (c *Client) reqLogin(ctx context.Context, apiKey string) (*string, error) {
 	return &response.Data.Token, nil
 }
 
-func (c *Client) reqSearchMovies(ctx context.Context, name string, year int) ([]BasicMovieData, error) {
+func (c *Client) reqSearchMovies(ctx context.Context, name string, year string) ([]BasicMovieData, error) {
 	lg := clog.NewContext(clog.LogArgs{
 		"name": name,
 		"year": year,
@@ -127,7 +126,7 @@ func (c *Client) reqSearchMovies(ctx context.Context, name string, year int) ([]
 	query := map[string]string{
 		"type": "movie",
 		"name": name,
-		"year": strconv.Itoa(year),
+		"year": year,
 	}
 
 	resp, err := c.makeRequest(ctx, RequestOptions{
@@ -227,7 +226,7 @@ func (c *Client) getAccessToken(ctx context.Context) (*string, error) {
 
 type SearchMoviesFilter struct {
 	Name string
-	Year int
+	Year string
 }
 
 func (c *Client) SearchMovies(ctx context.Context, query SearchMoviesFilter) ([]BasicMovieData, error) {

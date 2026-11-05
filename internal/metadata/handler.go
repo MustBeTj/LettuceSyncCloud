@@ -22,9 +22,18 @@ func NewHandler(service *Service) *Handler {
 
 // ---------------------------------------------------------------------------------------------------------------------
 
+func (h *Handler) Test(c *fiber.Ctx) error {
+	ctx, cancel := context.WithTimeout(c.UserContext(), 10*time.Second)
+	defer cancel()
+	h.service.Test(ctx)
+	return c.SendStatus(200)
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+
 type SearchMovieQuery struct {
 	Name    string
-	Year    int
+	Year    string
 	Refresh bool
 }
 
