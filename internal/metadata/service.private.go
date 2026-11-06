@@ -10,52 +10,33 @@ import (
 	"github.com/Lettuce-Sync/Lettuce-Sync-Common/cutil"
 )
 
-type SearchMovieInput struct {
-	Name    string
-	Year    string
-	Refresh bool
-}
-
-func (s *Service) SearchMovie(ctx context.Context, input SearchMovieInput) ([]Media, error) {
-	lg := clog.NewContext(clog.LogArgs{
-		"input": clog.Pretty(input),
-	})
-
-	if input.Refresh {
-		if err := s.refreshMovies(ctx, input); err != nil {
-			return []Media{}, lg.Err("could not refresh movie list", err)
-		}
-	}
-
-	storedMediaList, err := s.store.GetMediaList(ctx, GetMediaListFilter{
-		Type: MediaTypeMovie,
-		Name: &input.Name,
-		Year: &input.Year,
-	})
-
-	//if errors.Is(err, sql.ErrNoRows) {
-	//	if input.Refresh {
-	//		return []Movie{}, nil // already refreshed
-	//	}
-	//
-	//	lg.DebugMsg("forcing refresh")
-	//	input.Refresh = true
-	//	return s.SearchMovie(ctx, input)
-	//}
-
-	if err != nil {
-		return []Media{}, lg.Err("could not retrieve media list", err)
-	}
-
-	var mediaList []Media
-	for _, storedMedia := range storedMediaList {
-		mediaList = append(mediaList, s.resolveMedia(ctx, storedMedia))
-	}
-
-	return mediaList, nil
-}
-
 // ---------------------------------------------------------------------------------------------------------------------
+
+func (s *Service) getMediaRelations(ctx context.Context, mediaID int64) StoredMediaRelations {
+	output := StoredMediaRelations{}
+
+	people, err := s.store.GetPeople(ctx, mediaID)
+	if err == nil {
+		output.People = people
+	}
+
+	genres, err := s.store.GetGenres(ctx, mediaID)
+	if err == nil {
+		output.Genres = genres
+	}
+
+	tags, err := s.store.GetTags(ctx, mediaID)
+	if err == nil {
+		output.Tags = tags
+	}
+
+	ratings, err := s.store.GetRatings(ctx, mediaID)
+	if err == nil {
+		output.Ratings = ratings
+	}
+
+	return output
+}
 
 func (s *Service) resolveMedia(ctx context.Context, storedMedia StoredMedia) Media {
 	mediaRelations := s.getMediaRelations(ctx, storedMedia.ID)
@@ -104,32 +85,6 @@ func (s *Service) resolveMedia(ctx context.Context, storedMedia StoredMedia) Med
 		Episode:  storedMedia.Episode,
 		Metadata: mediaMD,
 	}
-}
-
-func (s *Service) getMediaRelations(ctx context.Context, mediaID int64) StoredMediaRelations {
-	output := StoredMediaRelations{}
-
-	people, err := s.store.GetPeople(ctx, mediaID)
-	if err == nil {
-		output.People = people
-	}
-
-	genres, err := s.store.GetGenres(ctx, mediaID)
-	if err == nil {
-		output.Genres = genres
-	}
-
-	tags, err := s.store.GetTags(ctx, mediaID)
-	if err == nil {
-		output.Tags = tags
-	}
-
-	ratings, err := s.store.GetRatings(ctx, mediaID)
-	if err == nil {
-		output.Ratings = ratings
-	}
-
-	return output
 }
 
 func (s *Service) resolveImage(ctx context.Context, id *int64) *Image {
