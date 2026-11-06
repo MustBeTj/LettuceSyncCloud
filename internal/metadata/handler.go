@@ -2,6 +2,7 @@ package metadata
 
 import (
 	"context"
+	"fmt"
 	"time"
 
 	"github.com/Lettuce-Sync/Lettuce-Sync-Common/capi"
@@ -38,6 +39,7 @@ type SearchMovieQuery struct {
 }
 
 func (h *Handler) SearchMovie(c *fiber.Ctx) error {
+	fmt.Println("searching movie")
 	ctx, cancel := context.WithTimeout(c.UserContext(), 10*time.Second)
 	defer cancel()
 

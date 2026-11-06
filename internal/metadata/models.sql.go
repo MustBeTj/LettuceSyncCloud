@@ -8,18 +8,9 @@ import (
 
 // ---------------------------------------------------------------------------------------------------------------------
 
-type StoredImage struct {
-	ID     int64
-	TVDBID int64
-	Path   string
-}
-
-// ---------------------------------------------------------------------------------------------------------------------
-
 type StoredMedia struct {
 	ID       int64
-	TVDBID   int64
-	IMDBID   string
+	ImdbID   string
 	Type     MediaType
 	Name     string
 	Year     string
@@ -33,8 +24,7 @@ func (i *StoredMedia) MapRow(row cdb.RowScanner) error {
 	if err := cdb.MapRow(
 		row,
 		&i.ID,
-		&i.TVDBID,
-		&i.IMDBID,
+		&i.ImdbID,
 		&i.Type,
 		&i.Name,
 		&i.Year,
@@ -49,48 +39,18 @@ func (i *StoredMedia) MapRow(row cdb.RowScanner) error {
 	return nil
 }
 
-// ---------------------------------------------------------------------------------------------------------------------
-
-type StoredMediaMDFirstRelease struct {
-	Country string `json:"country"`
-	Date    string `json:"date"`
-	Details string `json:"details"`
-}
-
-type StoredMediaMDTrailer struct {
-	Title   string `json:"title"`
-	URL     string `json:"url"`
-	Runtime int    `json:"runtime"`
-}
-
-type StoredMediaMDPerson struct {
-	ID               int64  `json:"id"`
-	Role             string `json:"role"`
-	CharacterName    string `json:"characterName,omitempty"`
-	CharacterImageID int64  `json:"characterImageId,omitempty"`
-}
-
-type StoredMediaMD struct {
-	ImageID          int64                      `json:"imageId"`
-	Runtime          int                        `json:"runtime"`
-	OriginalCountry  string                     `json:"originalCountry"`
-	OriginalLanguage string                     `json:"originalLanguage"`
-	Status           string                     `json:"status"`
-	FirstRelease     *StoredMediaMDFirstRelease `json:"firstRelease"`
-	Trailers         []StoredMediaMDTrailer     `json:"trailers"`
-	People           []StoredMediaMDPerson      `json:"people"`
-}
-
-func (m *StoredMediaMD) Scan(value any) error {
-	return cdb.Scan(value, m)
+type StoredMediaRelations struct {
+	People  []StoredPerson
+	Genres  []MediaGenre
+	Tags    []MediaTag
+	Ratings []MediaRating
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
 
 type StoredPerson struct {
 	ID     int64
-	TVDBID int64
-	IMDBID string
+	ImdbID string
 	Name   string
 	Image  *Image
 }
@@ -102,8 +62,7 @@ func (i *StoredPerson) MapRow(row cdb.RowScanner) error {
 	if err := cdb.MapRow(
 		row,
 		&i.ID,
-		&i.TVDBID,
-		&i.IMDBID,
+		&i.ImdbID,
 		&i.Name,
 		&imageID,
 		&imagePath,
@@ -121,73 +80,26 @@ func (i *StoredPerson) MapRow(row cdb.RowScanner) error {
 	return nil
 }
 
-type StoredGenre struct {
-	ID     int64
-	TVDBID int64
-	Value  string
-	Label  string
+// ---------------------------------------------------------------------------------------------------------------------
+
+type StoredMediaMDPerson struct {
+	ID               int64  `json:"id"`
+	Role             string `json:"role"`
+	CharacterName    string `json:"characterName"`
+	CharacterImageID *int64 `json:"characterImageId"`
 }
 
-func (i *StoredGenre) MapRow(row cdb.RowScanner) error {
-	if err := cdb.MapRow(
-		row,
-		&i.ID,
-		&i.TVDBID,
-		&i.Value,
-		&i.Label,
-	); err != nil {
-		return err
-	}
-
-	return nil
+type StoredMediaMD struct {
+	ImageID          *int64                `json:"imageId"`
+	Runtime          int                   `json:"runtime"`
+	OriginalCountry  string                `json:"originalCountry"`
+	OriginalLanguage string                `json:"originalLanguage"`
+	Status           string                `json:"status"`
+	FirstRelease     *MediaMDFirstRelease  `json:"firstRelease"`
+	Trailers         []MediaMDTrailer      `json:"trailers"`
+	People           []StoredMediaMDPerson `json:"people"`
 }
 
-type StoredTag struct {
-	ID        int64
-	TVDBID    int64
-	Value     string
-	Label     string
-	Type      string
-	TypeLabel string
-}
-
-func (i *StoredTag) MapRow(row cdb.RowScanner) error {
-	if err := cdb.MapRow(
-		row,
-		&i.ID,
-		&i.TVDBID,
-		&i.Value,
-		&i.Label,
-		&i.Type,
-		&i.TypeLabel,
-	); err != nil {
-		return err
-	}
-
-	return nil
-}
-
-type StoredRating struct {
-	ID          int64
-	TVDBID      int64
-	Value       string
-	Label       string
-	Country     string
-	Description string
-}
-
-func (i *StoredRating) MapRow(row cdb.RowScanner) error {
-	if err := cdb.MapRow(
-		row,
-		&i.ID,
-		&i.TVDBID,
-		&i.Value,
-		&i.Label,
-		&i.Country,
-		&i.Description,
-	); err != nil {
-		return err
-	}
-
-	return nil
+func (m *StoredMediaMD) Scan(value any) error {
+	return cdb.Scan(value, m)
 }

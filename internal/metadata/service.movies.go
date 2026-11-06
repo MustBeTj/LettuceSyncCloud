@@ -7,6 +7,7 @@ import (
 	"github.com/Lettuce-Sync/Lettuce-Sync-Cloud/internal/metadata/providers"
 	"github.com/Lettuce-Sync/Lettuce-Sync-Cloud/internal/metadata/providers/tvdb"
 	"github.com/Lettuce-Sync/Lettuce-Sync-Common/clog"
+	"github.com/Lettuce-Sync/Lettuce-Sync-Common/cutil"
 )
 
 type SearchMovieInput struct {
@@ -15,14 +16,14 @@ type SearchMovieInput struct {
 	Refresh bool
 }
 
-func (s *Service) SearchMovie(ctx context.Context, input SearchMovieInput) ([]Movie, error) {
+func (s *Service) SearchMovie(ctx context.Context, input SearchMovieInput) ([]Media, error) {
 	lg := clog.NewContext(clog.LogArgs{
 		"input": clog.Pretty(input),
 	})
 
 	if input.Refresh {
 		if err := s.refreshMovies(ctx, input); err != nil {
-			return []Movie{}, lg.Err("could not refresh movie list", err)
+			return []Media{}, lg.Err("could not refresh movie list", err)
 		}
 	}
 
@@ -42,31 +43,71 @@ func (s *Service) SearchMovie(ctx context.Context, input SearchMovieInput) ([]Mo
 	//	return s.SearchMovie(ctx, input)
 	//}
 
-	//var mediaList []Media
-	for _, storedMedia := range storedMediaList {
-		mediaRelations := s.getMediaRelations(ctx, storedMedia.ID)
-		clog.DebugValue("ratings", clog.Pretty(mediaRelations))
-		// todo: resolve entire media object
-	}
-
 	if err != nil {
-		return []Movie{}, lg.Err("could not retrieve media list", err)
+		return []Media{}, lg.Err("could not retrieve media list", err)
 	}
 
-	return nil, nil
+	var mediaList []Media
+	for _, storedMedia := range storedMediaList {
+		mediaList = append(mediaList, s.resolveMedia(ctx, storedMedia))
+	}
+
+	return mediaList, nil
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
 
-type GetMediaRelationsOutput struct {
-	People  []StoredPerson
-	Genres  []StoredGenre
-	Tags    []StoredTag
-	Ratings []StoredRating
+func (s *Service) resolveMedia(ctx context.Context, storedMedia StoredMedia) Media {
+	mediaRelations := s.getMediaRelations(ctx, storedMedia.ID)
+
+	mediaMD := MediaMD{
+		Image:            s.resolveImage(ctx, storedMedia.Metadata.ImageID),
+		Runtime:          storedMedia.Metadata.Runtime,
+		OriginalCountry:  storedMedia.Metadata.OriginalCountry,
+		OriginalLanguage: storedMedia.Metadata.OriginalLanguage,
+		Status:           storedMedia.Metadata.Status,
+		FirstRelease:     storedMedia.Metadata.FirstRelease,
+		Trailers:         storedMedia.Metadata.Trailers,
+		Genres:           mediaRelations.Genres,
+		Tags:             mediaRelations.Tags,
+		Ratings:          mediaRelations.Ratings,
+	}
+
+	mediaMD.People = cutil.FilterMap(storedMedia.Metadata.People, func(mdPerson StoredMediaMDPerson) *MediaMDPerson {
+		storedPerson := cutil.Find(mediaRelations.People, func(p StoredPerson) bool {
+			return p.ID == mdPerson.ID
+		})
+
+		if storedPerson == nil {
+			return nil
+		}
+
+		return &MediaMDPerson{
+			ID:             storedPerson.ID,
+			ImdbID:         storedPerson.ImdbID,
+			PersonName:     storedPerson.Name,
+			PersonRole:     mdPerson.Role,
+			PersonImage:    storedPerson.Image,
+			CharacterName:  mdPerson.CharacterName,
+			CharacterImage: s.resolveImage(ctx, mdPerson.CharacterImageID),
+		}
+	})
+
+	return Media{
+		ID:       storedMedia.ID,
+		ImdbID:   storedMedia.ImdbID,
+		Type:     storedMedia.Type,
+		Name:     storedMedia.Name,
+		Year:     storedMedia.Year,
+		SeriesID: storedMedia.SeriesID,
+		Season:   storedMedia.Season,
+		Episode:  storedMedia.Episode,
+		Metadata: mediaMD,
+	}
 }
 
-func (s *Service) getMediaRelations(ctx context.Context, mediaID int64) GetMediaRelationsOutput {
-	output := GetMediaRelationsOutput{}
+func (s *Service) getMediaRelations(ctx context.Context, mediaID int64) StoredMediaRelations {
+	output := StoredMediaRelations{}
 
 	people, err := s.store.GetPeople(ctx, mediaID)
 	if err == nil {
@@ -91,15 +132,28 @@ func (s *Service) getMediaRelations(ctx context.Context, mediaID int64) GetMedia
 	return output
 }
 
-//func (s *Service) resolveMovie(ctx context.Context, storedMovie StoredMedia) (*Media, error) {
-//}
+func (s *Service) resolveImage(ctx context.Context, id *int64) *Image {
+	if id == nil {
+		return nil
+	}
+
+	image, err := s.store.GetImage(ctx, *id)
+	if err != nil {
+		return nil
+	}
+
+	return &Image{
+		ID:   image.ID,
+		Path: image.Path,
+	}
+}
 
 // ---------------------------------------------------------------------------------------------------------------------
 
 func (s *Service) extendMovieData(
 	ctx context.Context,
 	basicData tvdb.BasicMovieData,
-) (*Movie, error) {
+) (*Media, error) {
 	lg := clog.NewContext(clog.LogArgs{
 		"id": basicData.ID,
 	})
@@ -151,7 +205,7 @@ func (s *Service) refreshMovies(ctx context.Context, input SearchMovieInput) err
 		return lg.Err("could not refresh movies", err)
 	}
 
-	var movies []Movie
+	var movies []Media
 	for _, basicData := range entries {
 		movie, err := s.extendMovieData(ctx, basicData)
 

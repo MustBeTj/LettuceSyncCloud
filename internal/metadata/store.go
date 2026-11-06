@@ -8,6 +8,7 @@ import (
 
 	"github.com/Lettuce-Sync/Lettuce-Sync-Cloud/internal/metadata/providers"
 	"github.com/Lettuce-Sync/Lettuce-Sync-Common/cdb"
+	"github.com/Lettuce-Sync/Lettuce-Sync-Common/cerr"
 	"github.com/Lettuce-Sync/Lettuce-Sync-Common/clog"
 	"github.com/Masterminds/squirrel"
 )
@@ -26,6 +27,22 @@ func NewStore(postgresDB *sql.DB, metadataDB *sql.DB) *Store {
 
 // ---------------------------------------------------------------------------------------------------------------------
 
+func (s *Store) GetImage(ctx context.Context, id int64) (*Image, error) {
+	builder := squirrel.
+		Select("id", "path").
+		From("ls_images").
+		Where(squirrel.Eq{"id": id})
+
+	image, err := cdb.QueryRowContext[Image](ctx, s.metadataDB, builder)
+	if err != nil {
+		return nil, cerr.WithSqlNotFoundMsg(err, "image not found: '%d", id)
+	}
+
+	return image, nil
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+
 type GetMediaListFilter struct {
 	Type     MediaType
 	Name     *string
@@ -39,7 +56,6 @@ func (s *Store) GetMediaList(ctx context.Context, filter GetMediaListFilter) ([]
 	query, args, err := squirrel.
 		Select(
 			"id",
-			"tvdb_id",
 			"imdb_id",
 			"type",
 			"name",
@@ -90,7 +106,6 @@ func (s *Store) GetPeople(ctx context.Context, mediaID int64) ([]StoredPerson, e
 	query, args, err := squirrel.
 		Select(
 			"p.id",
-			"p.tvdb_id",
 			"p.imdb_id",
 			"p.name",
 			"img.id AS image_id",
@@ -128,52 +143,10 @@ func (s *Store) GetPeople(ctx context.Context, mediaID int64) ([]StoredPerson, e
 	return people, nil
 }
 
-func (s *Store) GetRatings(ctx context.Context, mediaID int64) ([]StoredRating, error) {
-	query, args, err := squirrel.
-		Select(
-			"rt.id",
-			"rt.tvdb_id",
-			"rt.value",
-			"rt.label",
-			"rt.country",
-			"rt.description",
-		).
-		From("ls_ratings AS rt").
-		Join("ls_media_relations AS r ON r.related_id = rt.id").
-		Where(squirrel.Eq{
-			"r.media_id":      mediaID,
-			"r.relation_type": RelationTypeRating,
-		}).
-		ToSql()
-
-	if err != nil {
-		return []StoredRating{}, err
-	}
-
-	// query results
-	rows, err := s.metadataDB.QueryContext(ctx, query, args...)
-	if err != nil {
-		return []StoredRating{}, err
-	}
-	defer rows.Close()
-
-	// map results
-	ratings, err := cdb.MapRows[StoredRating](rows)
-	if err != nil {
-		if errors.Is(err, sql.ErrNoRows) {
-			err = nil
-		}
-		return []StoredRating{}, err
-	}
-
-	return ratings, nil
-}
-
-func (s *Store) GetGenres(ctx context.Context, mediaID int64) ([]StoredGenre, error) {
+func (s *Store) GetGenres(ctx context.Context, mediaID int64) ([]MediaGenre, error) {
 	query, args, err := squirrel.
 		Select(
 			"g.id",
-			"g.tvdb_id",
 			"g.value",
 			"g.label",
 		).
@@ -186,33 +159,32 @@ func (s *Store) GetGenres(ctx context.Context, mediaID int64) ([]StoredGenre, er
 		ToSql()
 
 	if err != nil {
-		return []StoredGenre{}, err
+		return []MediaGenre{}, err
 	}
 
 	// query results
 	rows, err := s.metadataDB.QueryContext(ctx, query, args...)
 	if err != nil {
-		return []StoredGenre{}, err
+		return []MediaGenre{}, err
 	}
 	defer rows.Close()
 
 	// map results
-	genres, err := cdb.MapRows[StoredGenre](rows)
+	genres, err := cdb.MapRows[MediaGenre](rows)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			err = nil
 		}
-		return []StoredGenre{}, err
+		return []MediaGenre{}, err
 	}
 
 	return genres, nil
 }
 
-func (s *Store) GetTags(ctx context.Context, mediaID int64) ([]StoredTag, error) {
+func (s *Store) GetTags(ctx context.Context, mediaID int64) ([]MediaTag, error) {
 	query, args, err := squirrel.
 		Select(
 			"t.id",
-			"t.tvdb_id",
 			"t.value",
 			"t.label",
 			"tt.value AS type_value",
@@ -228,26 +200,66 @@ func (s *Store) GetTags(ctx context.Context, mediaID int64) ([]StoredTag, error)
 		ToSql()
 
 	if err != nil {
-		return []StoredTag{}, err
+		return []MediaTag{}, err
 	}
 
 	// query results
 	rows, err := s.metadataDB.QueryContext(ctx, query, args...)
 	if err != nil {
-		return []StoredTag{}, err
+		return []MediaTag{}, err
 	}
 	defer rows.Close()
 
 	// map results
-	tags, err := cdb.MapRows[StoredTag](rows)
+	tags, err := cdb.MapRows[MediaTag](rows)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			err = nil
 		}
-		return []StoredTag{}, err
+		return []MediaTag{}, err
 	}
 
 	return tags, nil
+}
+
+func (s *Store) GetRatings(ctx context.Context, mediaID int64) ([]MediaRating, error) {
+	query, args, err := squirrel.
+		Select(
+			"rt.id",
+			"rt.value",
+			"rt.label",
+			"rt.country",
+			"rt.description",
+		).
+		From("ls_ratings AS rt").
+		Join("ls_media_relations AS r ON r.related_id = rt.id").
+		Where(squirrel.Eq{
+			"r.media_id":      mediaID,
+			"r.relation_type": RelationTypeRating,
+		}).
+		ToSql()
+
+	if err != nil {
+		return []MediaRating{}, err
+	}
+
+	// query results
+	rows, err := s.metadataDB.QueryContext(ctx, query, args...)
+	if err != nil {
+		return []MediaRating{}, err
+	}
+	defer rows.Close()
+
+	// map results
+	ratings, err := cdb.MapRows[MediaRating](rows)
+	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			err = nil
+		}
+		return []MediaRating{}, err
+	}
+
+	return ratings, nil
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
